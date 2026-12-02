@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101a2b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>10号线 · 到站提醒</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  :root{
+    --bg:#eef1f6; --card:#fff; --ink:#131c2b; --sub:#7b8698; --line:#e3e8f0;
+    --accent:#f05a28; --blue:#1a3a6b; --ok:#12a150; --warn:#f59e0b; --danger:#e5484d;
+  }
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Helvetica Neue",Arial,sans-serif;
+    padding:0 0 40px;font-size:15px;line-height:1.5}
+  .wrap{max-width:520px;margin:0 auto;padding:0 14px}
+
+  header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,#101a2b,#16233a);color:#fff;
+    padding:12px 14px 14px;border-radius:0 0 18px 18px;box-shadow:0 6px 18px rgba(16,26,43,.18)}
+  header .inner{max-width:520px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .brand{font-size:15px;font-weight:700;letter-spacing:.3px;display:flex;align-items:center;gap:6px}
+  .brand small{font-weight:400;font-size:11px;opacity:.6}
+  .clock{font-variant-numeric:tabular-nums;font-size:20px;font-weight:700;letter-spacing:.5px}
+  .clock span{font-size:11px;font-weight:400;opacity:.65;display:block;text-align:right;letter-spacing:0}
+
+  .card{background:var(--card);border-radius:16px;padding:14px;margin-top:12px;box-shadow:0 2px 10px rgba(20,32,54,.06)}
+  .card h2{margin:0 0 10px;font-size:14px;font-weight:700;color:var(--blue);display:flex;align-items:center;gap:7px}
+  .card h2 i{width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block;flex:none}
+  .card h2 .r{margin-left:auto;font-weight:400;font-size:11px;color:var(--sub)}
+
+  /* 主卡：最近一班 */
+  .hero{background:linear-gradient(160deg,#16233a,#1f3354);color:#fff;box-shadow:0 8px 24px rgba(22,35,58,.22)}
+  .hero .row1{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+  .hero select{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.18);
+    border-radius:10px;padding:6px 8px;font-size:12.5px;max-width:64%}
+  .hero .tagpill{font-size:11px;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;white-space:nowrap}
+  .hero .big{display:flex;align-items:flex-end;gap:10px}
+  .hero .num{font-size:44px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-1px}
+  .hero .unit{font-size:13px;opacity:.7;padding-bottom:5px}
+  .hero .meta{margin-top:8px;font-size:12.5px;opacity:.78}
+  .hero .meta b{color:#ffd9c9;font-weight:600}
+
+  /* 站点列表 */
+  .st{margin-top:12px}
+  .st:first-child{margin-top:0}
+  .st .name{font-size:13.5px;font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+  .st .name em{font-style:normal;font-size:11px;color:var(--sub);font-weight:400}
+  .dir{margin-top:6px}
+  .dir .d{font-size:11.5px;color:var(--sub);margin-bottom:5px}
+  .deps{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+  .dep{background:#f4f6fa;border-radius:11px;padding:8px 4px;text-align:center;border:1px solid transparent}
+  .dep.next{background:#fff4ef;border-color:#ffd9c9}
+  .dep .t{font-size:15.5px;font-weight:700;color:var(--blue);font-variant-numeric:tabular-nums}
+  .dep .w{font-size:10.5px;color:var(--sub);margin-top:2px;font-variant-numeric:tabular-nums}
+  .dep.next .w{color:var(--accent);font-weight:700}
+  .dep .w.now{color:var(--danger);font-weight:700}
+  .none{font-size:12px;color:var(--sub);background:#f4f6fa;border-radius:10px;padding:10px;text-align:center}
+
+  /* 表单 */
+  .field{display:flex;align-items:center;gap:8px;margin-top:9px}
+  .field label{font-size:12.5px;color:var(--sub);flex:none;width:82px}
+  .field select,.field input{flex:1;min-width:0;font-size:14px;padding:9px 10px;border:1px solid var(--line);
+    border-radius:10px;background:#fbfcfe;color:var(--ink);font-family:inherit}
+  .field input[type=number]{-moz-appearance:textfield}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+  .chip{border:1px solid var(--line);background:#fbfcfe;border-radius:999px;padding:7px 13px;font-size:13px;
+    color:#33415c;font-family:inherit;cursor:pointer}
+  .chip.on{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+
+  .btns{display:flex;gap:9px;margin-top:12px}
+  .btn{flex:1;border:0;border-radius:12px;padding:12px;font-size:14.5px;font-weight:700;font-family:inherit;cursor:pointer;
+    background:var(--blue);color:#fff}
+  .btn.ghost{background:#eef2f8;color:#33415c}
+  .btn.warn{background:var(--accent)}
+  .btn:disabled{opacity:.45}
+
+  .note{font-size:11.5px;color:var(--sub);margin-top:9px;line-height:1.6}
+  .status{font-size:12.5px;padding:9px 11px;border-radius:10px;background:#f4f6fa;color:#41506b;margin-top:10px;line-height:1.5}
+  .status.ok{background:#eafaf1;color:#0f7a3d}
+  .status.warn{background:#fff7e8;color:#95600a}
+
+  .cd{display:flex;align-items:center;justify-content:center;gap:6px;margin:6px 0 2px}
+  .cd .b{font-size:38px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-1px;color:var(--blue)}
+  .cd .s{font-size:16px;color:var(--sub);font-weight:700}
+  .cd.done .b{color:var(--danger)}
+
+  .sw{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+  .sw:last-child{border-bottom:0}
+  .sw .lb{font-size:13.5px}
+  .sw .lb small{display:block;font-size:11px;color:var(--sub)}
+  .toggle{width:46px;height:26px;border-radius:999px;background:#d7deea;position:relative;transition:.2s;flex:none;cursor:pointer}
+  .toggle::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+  .toggle.on{background:var(--ok)}
+  .toggle.on::after{left:23px}
+
+  /* 弹窗 */
+  .mask{position:fixed;inset:0;background:rgba(10,16,28,.72);backdrop-filter:blur(3px);
+    display:none;align-items:center;justify-content:center;padding:22px;z-index:99}
+  .mask.show{display:flex}
+  .pop{background:#fff;border-radius:22px;width:100%;max-width:360px;padding:26px 20px 20px;text-align:center;
+    animation:pop .28s cubic-bezier(.2,.9,.3,1.3)}
+  @keyframes pop{from{transform:scale(.86);opacity:0}to{transform:scale(1);opacity:1}}
+  .pop .ic{font-size:42px;line-height:1}
+  .pop h3{margin:10px 0 4px;font-size:20px;color:#101a2b}
+  .pop p{margin:0;font-size:13.5px;color:var(--sub);line-height:1.6}
+  .pop .tt{margin:12px 0 0;font-size:26px;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums}
+  .pop .btn{margin-top:18px}
+
+  footer{text-align:center;font-size:11px;color:#9aa4b5;margin-top:18px;line-height:1.7}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="inner">
+    <div class="brand">🚇 10 号线 <small>到站提醒</small></div>
+    <div class="clock"><span id="clock">--:--:--</span><span id="clockDate">—</span></div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- 主卡：最近一班 -->
+  <section class="card hero">
+    <div class="row1">
+      <select id="heroSel" aria-label="选择要看的站台"></select>
+      <span class="tagpill" id="heroState">—</span>
+    </div>
+    <div class="big">
+      <span class="num" id="heroNum">--:--</span>
+      <span class="unit" id="heroUnit">后到站</span>
+    </div>
+    <div class="meta" id="heroMeta">—</div>
+  </section>
+
+  <!-- 各站时刻 -->
+  <section class="card">
+    <h2><i></i>实时到站 <span class="r" id="upd">—</span></h2>
+    <div id="stations"></div>
+  </section>
+
+  <!-- 发车提醒 -->
+  <section class="card">
+    <h2><i></i>发车提醒</h2>
+    <div class="field">
+      <label>提醒站台</label>
+      <select id="remindKey"></select>
+    </div>
+    <div class="field" style="align-items:flex-start">
+      <label style="padding-top:9px">提前</label>
+      <div style="flex:1">
+        <div class="chips" id="leadChips">
+          <button class="chip" data-lead="1">1 分钟</button>
+          <button class="chip" data-lead="2">2 分钟</button>
+          <button class="chip" data-lead="3">3 分钟</button>
+          <button class="chip" data-lead="5">5 分钟</button>
+          <button class="chip" data-lead="10">10 分钟</button>
+        </div>
+      </div>
+    </div>
+    <div class="btns">
+      <button class="btn warn" id="btnRemind">开启提醒</button>
+    </div>
+    <div class="status" id="remindStatus">未开启</div>
+    <div class="note">到点会全屏弹窗 + 响铃 + 震动（手机需允许声音与通知）。只对最近一班生效，提醒过后自动等下一班。</div>
+  </section>
+
+  <!-- 倒计时 -->
+  <section class="card">
+    <h2><i></i>倒计时提醒 <span class="r">自定义</span></h2>
+    <div class="cd" id="cdBox">
+      <span class="b" id="cdMin">00</span><span class="s">:</span><span class="b" id="cdSec">00</span>
+    </div>
+    <div class="chips" id="cdPresets">
+      <button class="chip" data-min="3">3 分钟</button>
+      <button class="chip" data-min="5">5 分钟</button>
+      <button class="chip" data-min="10">10 分钟</button>
+      <button class="chip" data-min="15">15 分钟</button>
+      <button class="chip" data-min="20">20 分钟</button>
+    </div>
+    <div class="field">
+      <label>自定义</label>
+      <input type="number" id="cdInput" min="1" max="180" step="1" placeholder="输入分钟数，如 8">
+      <button class="btn ghost" id="btnCdStart" style="flex:none;width:88px;padding:10px">开始</button>
+    </div>
+    <div class="btns">
+      <button class="btn ghost" id="btnCdStop" disabled>停止倒计时</button>
+    </div>
+    <div class="status" id="cdStatus">未开始</div>
+  </section>
+
+  <!-- 设置 -->
+  <section class="card">
+    <h2><i></i>设置</h2>
+    <div class="field">
+      <label>高峰间隔</label>
+      <input type="number" id="cfgPeak" min="1" max="15" step="1">
+      <span style="font-size:12px;color:var(--sub);flex:none">分钟</span>
+    </div>
+    <div class="field">
+      <label>平峰间隔</label>
+      <input type="number" id="cfgOff" min="1" max="20" step="1">
+      <span style="font-size:12px;color:var(--sub);flex:none">分钟</span>
+    </div>
+    <div class="field">
+      <label>高峰时段</label>
+      <span style="font-size:12.5px;color:var(--sub)">07:00–09:00 · 17:00–19:00</span>
+    </div>
+    <div class="sw"><div class="lb">提示音<small>弹窗同时响铃</small></div><div class="toggle on" id="tgSound"></div></div>
+    <div class="sw"><div class="lb">震动<small>手机支持时生效</small></div><div class="toggle on" id="tgVibe"></div></div>
+    <div class="sw"><div class="lb">后台通知<small>切到别的 App 也能收到</small></div><div class="toggle" id="tgNotify"></div></div>
+    <div class="btns">
+      <button class="btn ghost" id="btnReset">恢复默认</button>
+    </div>
+    <div class="note" id="dataNote"></div>
+  </section>
+
+  <footer>
+    时刻表为参考值（首末班取自原表），实际以车站公告为准。<br>
+    页面每 0.5 秒校准一次，息屏或切后台后回来会自动同步。
+  </footer>
+</div>
+
+<!-- 弹窗 -->
+<div class="mask" id="mask">
+  <div class="pop">
+    <div class="ic" id="popIc">⏰</div>
+    <h3 id="popTitle">提醒</h3>
+    <p id="popDesc">—</p>
+    <div class="tt" id="popTime"></div>
+    <button class="btn" id="popOk">知道了</button>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   1. 时刻表数据（首末班）：min = 从 00:00 起的分钟数
+   ========================================================= */
+const DEFAULT_DATA = [
+  { st:'光雅园', dir:'往双拥街',   f:'05:59', l:'23:33' },
+  { st:'光雅园', dir:'往福田口岸', f:'06:24', l:'23:54' },
+  { st:'凉帽山', dir:'往福田口岸', f:'06:11', l:'23:30' },
+  { st:'华为',   dir:'往福田口岸', f:'06:05', l:'23:24' }
+];
+
+const CFG_KEY = 'line10-cfg-v1';
+const DEFAULT_CFG = { peak:4, off:7, sound:true, vibe:true, notify:false,
+  lead:3, remindKey:'光雅园|往双拥街', remindOn:false,
+  timerEnd:0, timerTotal:0 };
+
+let cfg = Object.assign({}, DEFAULT_CFG);
+let DATA = DEFAULT_DATA.map((r,i) => Object.assign({ key: r.st+'|'+r.dir, idx:i }, r));
+let firedDep = '';       // 已提醒过的班次，避免重复弹
+let timerFired = false;
+
+function loadCfg(){
+  try{ const raw = JSON.parse(localStorage.getItem(CFG_KEY) || 'null'); if (raw) cfg = Object.assign({}, DEFAULT_CFG, raw); }catch(e){}
+}
+function saveCfg(){
+  try{ localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); }catch(e){}
+}
+
+/* =========================================================
+   2. 工具
+   ========================================================= */
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2,'0');
+const toMin = s => { const p = String(s).split(':'); return (+p[0]||0)*60 + (+p[1]||0); };
+const toHM  = m => pad(Math.floor(m/60)%24) + ':' + pad(Math.floor(m%60));
+const WD = ['周日','周一','周二','周三','周四','周五','周六'];
+
+function nowMin(d){
+  d = d || new Date();
+  return d.getHours()*60 + d.getMinutes() + d.getSeconds()/60;
+}
+function isPeak(m){ return (m >= 420 && m < 540) || (m >= 1020 && m < 1140); }
+
+/* 某站台当天全部发车时刻（按峰谷间隔推算） */
+function depsOf(rec){
+  const f = toMin(rec.f), l = toMin(rec.l);
+  const out = [];
+  let cur = f, guard = 0;
+  while (cur <= l && guard++ < 600){
+    out.push(cur);
+    cur += isPeak(cur) ? cfg.peak : cfg.off;
+  }
+  return out;
+}
+
+/* 最近一班：返回 {min, nextDay, list} */
+function nextDep(rec, nm){
+  const list = depsOf(rec);
+  if (!list.length) return { min:nm, nextDay:false, list:[] };
+  for (const d of list){ if (d >= nm - 0.02) return { min:d, nextDay:false, list }; }
+  return { min: list[0] + 1440, nextDay:true, list };
+}
+
+function fmtRemain(min){
+  if (min < 0) min = 0;
+  if (min < 60) return pad(Math.floor(min)) + ':' + pad(Math.floor((min % 1) * 60));
+  const h = Math.floor(min / 60), m = Math.round(min % 60);
+  return h + ' 时 ' + m + ' 分';
+}
+
+/* =========================================================
+   3. 声音 / 震动 / 通知
+   ========================================================= */
+let actx = null;
+function beep(times){
+  if (!cfg.sound) return;
+  try{
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    const n = times || 2;
+    for (let i = 0; i < n; i++){
+      const t0 = actx.currentTime + i * 0.42;
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(880, t0);
+      o.frequency.setValueAtTime(1180, t0 + 0.14);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.28, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.34);
+      o.connect(g); g.connect(actx.destination);
+      o.start(t0); o.stop(t0 + 0.36);
+    }
+  }catch(e){}
+}
+function vibrate(){
+  if (!cfg.vibe) return;
+  try{ if (navigator.vibrate) navigator.vibrate([220,110,220,110,380]); }catch(e){}
+}
+function notify(title, body){
+  if (!cfg.notify) return;
+  try{
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    new Notification(title, { body: body, tag:'line10' });
+  }catch(e){}
+}
+
+/* =========================================================
+   4. 弹窗
+   ========================================================= */
+let popTimer = null;
+function showPop(ic, title, desc, big){
+  $('popIc').textContent = ic;
+  $('popTitle').textContent = title;
+  $('popDesc').textContent = desc;
+  $('popTime').textContent = big || '';
+  $('mask').classList.add('show');
+  beep(3); vibrate();
+  notify(title, desc + (big ? ' ' + big : ''));
+  clearTimeout(popTimer);
+  popTimer = setTimeout(() => { beep(2); vibrate(); }, 6000);
+}
+$('popOk').onclick = () => { $('mask').classList.remove('show'); clearTimeout(popTimer); };
+$('mask').onclick = e => { if (e.target === $('mask')){ $('mask').classList.remove('show'); clearTimeout(popTimer); } };
+
+/* =========================================================
+   5. 渲染：时钟 + 主卡 + 站点
+   ========================================================= */
+function renderClock(){
+  const d = new Date();
+  $('clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  $('clockDate').textContent = (d.getMonth()+1) + '月' + d.getDate() + '日 ' + WD[d.getDay()];
+  $('upd').textContent = '更新于 ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+
+function renderHero(nm){
+  const rec = DATA.find(r => r.key === cfg.remindKey) || DATA[0];
+  const nd = nextDep(rec, nm);
+  const remain = nd.min - nm;
+  const t = toHM(nd.min);
+  let state = '运营中', cls = '';
+  if (nd.nextDay){ state = '明日 ' + t; }
+  else if (nm < toMin(rec.f)){ state = '未开班'; }
+  else if (nm > toMin(rec.l)){ state = '已收班'; }
+
+  if (remain > 90){
+    $('heroNum').textContent = t;
+    $('heroUnit').textContent = nd.nextDay ? '明日首班' : '首班';
+  } else {
+    $('heroNum').textContent = fmtRemain(remain);
+    $('heroUnit').textContent = '后到站';
+  }
+  $('heroState').textContent = state;
+  $('heroMeta').innerHTML = rec.st + ' · ' + rec.dir +
+    ' · <b>' + t + '</b> 到站' + (nd.nextDay ? '（明日）' : '') +
+    (remain <= 90 ? '' : '');
+}
+
+function renderStations(nm){
+  const groups = {};
+  DATA.forEach(r => { (groups[r.st] = groups[r.st] || []).push(r); });
+
+  let html = '';
+  Object.keys(groups).forEach(st => {
+    html += '<div class="st"><div class="name"><span>' + st + '</span><em>' + groups[st][0].f + ' 首班 · ' + groups[st][0].l + ' 末班</em></div>';
+    groups[st].forEach(rec => {
+      const nd = nextDep(rec, nm);
+      const list = nd.list;
+      let deps = [];
+      if (!list.length){
+        deps = [];
+      } else if (nd.nextDay){
+        deps = [list[0]];
+      } else {
+        const i = list.findIndex(d => d >= nm - 0.02);
+        deps = list.slice(Math.max(0, i), Math.max(0, i) + 3);
+      }
+      html += '<div class="dir"><div class="d">➔ ' + rec.dir.replace('往','') + '</div><div class="deps">';
+      if (!deps.length){
+        html += '<div class="none">今日已收班 · 明日 ' + rec.f + ' 首班</div>';
+      } else {
+        deps.forEach((d, k) => {
+          const w = d - nm;
+          const wTxt = w < 0.6 ? '进站中' : '还有 ' + Math.round(w) + ' 分';
+          const cls = k === 0 ? 'next' : '';
+          const wCls = (k === 0 && w < 1) ? 'now' : '';
+          html += '<div class="dep ' + cls + '"><div class="t">' + toHM(d) + '</div><div class="w ' + wCls + '">' + (nd.nextDay ? '明日' : wTxt) + '</div></div>';
+        });
+      }
+      html += '</div></div>';
+    });
+    html += '</div>';
+  });
+  $('stations').innerHTML = html;
+}
+
+/* =========================================================
+   6. 发车提醒
+   ========================================================= */
+function renderRemind(nm){
+  const rec = DATA.find(r => r.key === cfg.remindKey);
+  if (!rec){ $('remindStatus').textContent = '未开启'; return; }
+  const nd = nextDep(rec, nm);
+  const at = nd.min - cfg.lead;
+  const left = at - nm;
+
+  $('btnRemind').textContent = cfg.remindOn ? '关闭提醒' : '开启提醒';
+  $('btnRemind').className = 'btn ' + (cfg.remindOn ? 'ghost' : 'warn');
+
+  if (!cfg.remindOn){
+    $('remindStatus').className = 'status';
+    $('remindStatus').textContent = '未开启 · 当前选择 ' + rec.st + ' ' + rec.dir;
+    return;
+  }
+  if (left > 0){
+    $('remindStatus').className = 'status ok';
+    $('remindStatus').textContent = '已开启：' + rec.st + ' ' + rec.dir + '，' + toHM(at) + ' 提醒（还有 ' + Math.ceil(left) + ' 分钟，' + toHM(nd.min) + ' 发车）';
+  } else {
+    $('remindStatus').className = 'status warn';
+    $('remindStatus').textContent = '已开启：' + rec.st + ' ' + rec.dir + '，' + toHM(nd.min) + ' 发车（已进入提醒区间）';
+  }
+}
+
+function checkRemind(nm){
+  if (!cfg.remindOn) return;
+  const rec = DATA.find(r => r.key === cfg.remindKey);
+  if (!rec) return;
+  const nd = nextDep(rec, nm);
+  const at = nd.min - cfg.lead;
+  const key = rec.key + '@' + Math.round(nd.min);
+  if (nm >= at && nm < nd.min + 1.5 && firedDep !== key){
+    firedDep = key;
+    showPop('🚇', rec.st + ' · ' + rec.dir,
+      '列车即将到站，出门/进站检查一下随身物品', toHM(nd.min) + ' 到站');
+  }
+}
+
+/* =========================================================
+   7. 倒计时
+   ========================================================= */
+function renderTimer(){
+  const left = cfg.timerEnd ? Math.max(0, (cfg.timerEnd - Date.now()) / 1000) : 0;
+  const m = Math.floor(left / 60), s = Math.floor(left % 60);
+  $('cdMin').textContent = pad(m);
+  $('cdSec').textContent = pad(s);
+  $('cdBox').className = 'cd' + (cfg.timerEnd && left <= 0 ? ' done' : '');
+  const running = !!(cfg.timerEnd && left > 0);
+  $('btnCdStop').disabled = !cfg.timerEnd;
+  $('btnCdStart').textContent = running ? '重新开始' : '开始';
+  if (running){
+    $('cdStatus').className = 'status ok';
+    $('cdStatus').textContent = '倒计时进行中 · ' + (left < 60 ? '不到 1 分钟' : '约 ' + Math.ceil(left/60) + ' 分钟后') + '结束（' + toHM(nowMin(new Date(cfg.timerEnd))) + '）';
+  } else if (cfg.timerEnd && left <= 0){
+    $('cdStatus').className = 'status warn';
+    $('cdStatus').textContent = '倒计时已结束';
+  } else {
+    $('cdStatus').className = 'status';
+    $('cdStatus').textContent = '未开始';
+  }
+}
+
+function startTimer(minutes){
+  const m = Math.max(0.1, Math.min(180, Number(minutes) || 0));
+  cfg.timerEnd = Date.now() + m * 60000;
+  cfg.timerTotal = m * 60;
+  timerFired = false;
+  saveCfg(); renderTimer();
+}
+
+function checkTimer(){
+  if (!cfg.timerEnd) return;
+  if (Date.now() >= cfg.timerEnd && !timerFired){
+    timerFired = true;
+    const sec = Math.round(cfg.timerTotal || 0);
+    const label = sec >= 60 ? (Math.round(sec / 60) + ' 分钟') : (sec + ' 秒');
+    showPop('⏰', '倒计时结束', '设置的 ' + label + '已经到了', '00:00');
+    cfg.timerEnd = 0; cfg.timerTotal = 0; saveCfg();
+  }
+}
+
+/* =========================================================
+   8. 设置绑定
+   ========================================================= */
+function bindUI(){
+  const opts = DATA.map(r => '<option value="' + r.key + '">' + r.st + ' · ' + r.dir + '</option>').join('');
+  $('heroSel').innerHTML = opts;
+  $('remindKey').innerHTML = opts;
+  $('heroSel').value = cfg.remindKey;
+  $('remindKey').value = cfg.remindKey;
+
+  $('heroSel').onchange = e => { cfg.remindKey = e.target.value; $('remindKey').value = cfg.remindKey; firedDep=''; saveCfg(); tick(); };
+  $('remindKey').onchange = e => { cfg.remindKey = e.target.value; $('heroSel').value = cfg.remindKey; firedDep=''; saveCfg(); tick(); };
+
+  $('leadChips').onclick = e => {
+    const b = e.target.closest('[data-lead]'); if (!b) return;
+    cfg.lead = +b.dataset.lead; firedDep = ''; saveCfg(); markLead(); tick();
+  };
+
+  $('btnRemind').onclick = () => {
+    cfg.remindOn = !cfg.remindOn;
+    firedDep = '';
+    if (cfg.remindOn){
+      if (cfg.notify && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+      beep(1);
+    }
+    saveCfg(); tick();
+  };
+
+  $('cdPresets').onclick = e => {
+    const b = e.target.closest('[data-min]'); if (!b) return;
+    startTimer(+b.dataset.min);
+  };
+  $('btnCdStart').onclick = () => {
+    const v = Number($('cdInput').value);
+    if (!v || v <= 0){ $('cdInput').focus(); return; }
+    startTimer(v);
+  };
+  $('btnCdStop').onclick = () => {
+    cfg.timerEnd = 0; cfg.timerTotal = 0; timerFired = true; saveCfg(); renderTimer();
+  };
+
+  $('cfgPeak').onchange = e => { cfg.peak = Math.max(1, Math.min(15, +e.target.value || 4)); e.target.value = cfg.peak; saveCfg(); tick(); };
+  $('cfgOff').onchange  = e => { cfg.off  = Math.max(1, Math.min(20, +e.target.value || 7)); e.target.value = cfg.off; saveCfg(); tick(); };
+
+  $('tgSound').onclick = e => { cfg.sound = !cfg.sound; e.currentTarget.classList.toggle('on', cfg.sound); saveCfg(); if (cfg.sound) beep(1); };
+  $('tgVibe').onclick  = e => { cfg.vibe = !cfg.vibe; e.currentTarget.classList.toggle('on', cfg.vibe); saveCfg(); if (cfg.vibe) vibrate(); };
+  $('tgNotify').onclick = e => {
+    const on = !cfg.notify;
+    if (on && 'Notification' in window){
+      if (Notification.permission === 'granted'){ cfg.notify = true; }
+      else if (Notification.permission === 'denied'){ alert('浏览器已拒绝通知权限，请在地址栏左侧的站点设置里重新允许。'); return; }
+      else {
+        Notification.requestPermission().then(p => {
+          cfg.notify = (p === 'granted');
+          e.currentTarget.classList.toggle('on', cfg.notify);
+          saveCfg();
+        });
+        return;
+      }
+    } else {
+      cfg.notify = on;
+    }
+    e.currentTarget.classList.toggle('on', cfg.notify);
+    saveCfg();
+  };
+
+  $('btnReset').onclick = () => {
+    if (!confirm('恢复默认设置？倒计时和提醒会一起关闭。')) return;
+    cfg = Object.assign({}, DEFAULT_CFG);
+    saveCfg(); syncUI(); tick();
+  };
+
+  const sts = [...new Set(DATA.map(r => r.st))];
+  $('dataNote').textContent = '当前站台：' + sts.join('、') + '（共 ' + DATA.length +
+    ' 个方向）。首末班时间为参考值，写死在文件里，需要改就直接改 HTML。';
+}
+
+function markLead(){
+  document.querySelectorAll('#leadChips .chip').forEach(b => {
+    b.classList.toggle('on', +b.dataset.lead === cfg.lead);
+  });
+}
+
+function syncUI(){
+  $('cfgPeak').value = cfg.peak;
+  $('cfgOff').value = cfg.off;
+  $('tgSound').classList.toggle('on', cfg.sound);
+  $('tgVibe').classList.toggle('on', cfg.vibe);
+  $('tgNotify').classList.toggle('on', cfg.notify);
+  $('heroSel').value = cfg.remindKey;
+  $('remindKey').value = cfg.remindKey;
+  markLead();
+}
+
+/* =========================================================
+   9. 主循环
+   ========================================================= */
+function tick(){
+  const nm = nowMin();
+  renderClock();
+  renderHero(nm);
+  renderStations(nm);
+  renderRemind(nm);
+  renderTimer();
+  checkRemind(nm);
+  checkTimer();
+}
+
+loadCfg();
+bindUI();
+syncUI();
+tick();
+setInterval(tick, 500);
+
+/* 切回前台立刻校准 */
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+window.addEventListener('focus', tick);
+</script>
+</body>
+</html>
